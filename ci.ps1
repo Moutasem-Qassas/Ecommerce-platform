@@ -120,6 +120,10 @@ Step "Architecture tests"
 docker compose exec -T app vendor/bin/phpunit --testsuite Architecture
 if ($LASTEXITCODE -ne 0) { Write-Host "Module boundaries are broken." -ForegroundColor Red; exit 1 }
 
+Step "Unit tests"
+docker compose exec -T app vendor/bin/phpunit --testsuite Unit
+if ($LASTEXITCODE -ne 0) { Write-Host "Unit tests failed." -ForegroundColor Red; exit 1 }
+
 Step "Replica health monitor"
 $replicaState = ""
 for ($i = 0; $i -lt 20; $i++) {
@@ -162,8 +166,10 @@ if ($login.Code -eq 200) {
     if ($created.Code -eq 201) {
         $productId = ($created.Body | ConvertFrom-Json).product.id
         $orderBody = @{ items = @(@{ product_id = $productId; quantity = 1 }) } | ConvertTo-Json -Depth 5 -Compress
-        $placed = Call POST "$base/orders" $auth $orderBody
+        $traceId = "ci-trace-" + [guid]::NewGuid().ToString("N").Substring(0, 12)
+        $placed = Call POST "$base/orders" ($auth + @{ "X-Correlation-ID" = $traceId }) $orderBody
         Expect "POST /orders -> 201" $placed.Code 201
+        Expect "Correlation ID echoed in the response" ([string]$placed.Headers["X-Correlation-ID"]) $traceId
 
         if ($placed.Code -eq 201) {
             $order = ($placed.Body | ConvertFrom-Json).order
@@ -190,6 +196,15 @@ if ($login.Code -eq 200) {
             Expect "Outbox: message written with the order"        (Sql "SELECT COUNT(*) FROM outbox_messages WHERE message_id = '$messageId';") "1"
             Expect "Outbox: relay published it to RabbitMQ"         (WaitFor 15 { (Sql "SELECT COUNT(*) FROM outbox_messages WHERE message_id = '$messageId' AND published_at IS NOT NULL;") -eq "1" }) $true
             Expect "Worker: confirmation email processed once"      (WaitFor 30 { (Sql "SELECT COUNT(*) FROM processed_messages WHERE message_id = '$messageId';") -eq "1" }) $true
+
+            foreach ($service in @("app", "inventory", "outbox-relay", "worker")) {
+                $seen = WaitFor 10 { [bool](docker compose logs --since 5m $service 2>$null | Select-String -SimpleMatch $traceId -Quiet) }
+                Expect "Trace: $service logged the correlation ID" $seen $true
+            }
+            $appLine = docker compose logs --no-log-prefix --since 5m app 2>$null | Select-String -SimpleMatch $traceId | Select-Object -First 1
+            $isJson = $false
+            if ($appLine) { try { $null = ([string]$appLine.Line | ConvertFrom-Json); $isJson = $true } catch { } }
+            Expect "Logs: app writes JSON" $isJson $true
         }
 
         $first = Call GET "$base/products/$productId"
@@ -217,6 +232,28 @@ $opcache = docker compose exec -T app php-fpm -i 2>$null | Select-String "opcach
 Expect "OPcache file checks off" ([bool]($opcache -match "Off")) $true
 
 # 6. Response times (first request warms OPcache, then 5 measured)
+Step "Data protection"
+$leaks = docker compose logs --since 10m app worker outbox-relay inventory 2>$null | Select-String -SimpleMatch "secret123"
+Expect "Logs: no password in the logs" (@($leaks).Count) 0
+
+Step "Monitoring"
+Expect "GET /metrics from outside -> 404" (Call GET "http://127.0.0.1:8000/metrics").Code 404
+$scrape = [string](docker compose exec -T web wget -qO- http://127.0.0.1:9100/metrics 2>$null)
+Expect "Metrics: app exposes request counters" ($scrape -match "ecommerce_http_requests_total") $true
+Expect "Metrics: outbox gauge present"         ($scrape -match "ecommerce_outbox_pending_messages") $true
+
+function Targets-Up {
+    try {
+        $targets = (Invoke-RestMethod "http://127.0.0.1:9090/api/v1/targets" -TimeoutSec 5).data.activeTargets
+        return ($targets.Count -ge 4) -and (@($targets | Where-Object { $_.health -ne "up" }).Count -eq 0)
+    } catch { return $false }
+}
+Expect "Prometheus: app, inventory, rabbitmq scraped" (WaitFor 60 { Targets-Up }) $true
+$rules = 0
+try { $rules = @((Invoke-RestMethod "http://127.0.0.1:9090/api/v1/rules" -TimeoutSec 5).data.groups.rules).Count } catch { }
+Expect "Prometheus: alert rules loaded" ($rules -ge 5) $true
+Expect "Grafana: dashboard provisioned" (Call GET "http://127.0.0.1:3000/api/dashboards/uid/ecommerce").Code 200
+
 Step "Response times (seconds)"
 foreach ($path in @("/ping", "/products")) {
     curl.exe -s -o NUL "$base$path" | Out-Null

@@ -4,6 +4,7 @@ namespace App\Modules\Shared\Console;
 
 use App\Modules\Shared\Messaging\OutboxRelay;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Log;
 use Throwable;
 
 class RelayOutbox extends Command
@@ -17,7 +18,7 @@ class RelayOutbox extends Command
     public function handle(OutboxRelay $relay): int
     {
         $this->trap([SIGTERM, SIGINT], fn () => $this->running = false);
-        $this->info('Relaying the outbox to RabbitMQ every '.config('messaging.outbox_poll_ms').' ms');
+        Log::info('outbox relay started', ['poll_ms' => config('messaging.outbox_poll_ms')]);
 
         $lastError = null;
         $lastPurge = 0;
@@ -33,12 +34,10 @@ class RelayOutbox extends Command
                 $error = $e->getMessage();
             }
 
-            if ($published > 0) {
-                $this->line(now()->toDateTimeString()."  published {$published} message(s)");
-            }
-
             if ($error !== $lastError) {
-                $this->line(now()->toDateTimeString().'  '.($error === null ? 'publishing normally' : "cannot publish yet: {$error}"));
+                $error === null
+                    ? Log::info('publishing normally')
+                    : Log::warning('cannot publish yet', ['error' => $error]);
                 $lastError = $error;
             }
 

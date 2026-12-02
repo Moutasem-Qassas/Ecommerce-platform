@@ -1,6 +1,8 @@
 param(
     [string]$Label = "distribution",
     [switch]$StopOne,
+    [switch]$Mixed,
+    [int]$VUs = 30,
     [int]$StopAfter = 4,
     [string]$Victim = "ecommerce-platform-app-2",
     [int]$Rate = 50,
@@ -21,6 +23,22 @@ $limit = (Select-String -Path "$root\app\.env" -Pattern '^API_RATE_LIMIT=(\d+)' 
 if (-not $limit -or $limit -lt 100000) {
     Write-Host "Set API_RATE_LIMIT=1000000 in app\.env, then run: docker compose up -d --force-recreate app" -ForegroundColor Yellow
     exit 1
+}
+
+if ($Mixed) {
+    $mailer = (Select-String -Path "$root\app\.env" -Pattern '^MAIL_MAILER=(\S+)' | Select-Object -Last 1).Matches[0].Groups[1].Value
+    if ($mailer -ne "log") {
+        Write-Host "The mixed test places real orders. Set MAIL_MAILER=log in app\.env first (it is '$mailer'), then run:" -ForegroundColor Yellow
+        Write-Host "  docker compose up -d --force-recreate worker" -ForegroundColor Yellow
+        exit 1
+    }
+}
+$script = $(if ($Mixed) { "load-r5-mixed.js" } else { "load-r5.js" })
+
+if ($Mixed -and $StopOne) {
+    if (-not $PSBoundParameters.ContainsKey("Rate")) { $Rate = 25 }
+    if (-not $PSBoundParameters.ContainsKey("Duration")) { $Duration = "20s" }
+    if (-not $PSBoundParameters.ContainsKey("StopAfter")) { $StopAfter = 18 }
 }
 
 $instances = docker compose ps -q app | ForEach-Object {
@@ -51,11 +69,12 @@ docker run --rm `
     -e "LABEL=$Label" `
     -e "RATE=$Rate" `
     -e "DURATION=$Duration" `
+    -e "VUS=$VUs" `
     -e "INSTANCES=$($instances -join ',')" `
     -e "BASE_URL=http://web/api/v1" `
     -v "${root}/k6:/scripts:ro" `
     -v "${root}/k6/results:/results" `
-    grafana/k6:2.3.0 run --quiet /scripts/load-r5.js
+    grafana/k6:2.3.0 run --quiet "/scripts/$script"
 $code = $LASTEXITCODE
 
 if ($job) {

@@ -5,6 +5,7 @@ namespace App\Modules\Shared\Providers;
 use App\Modules\Shared\Cache\CircuitBreakerFailoverStore;
 use App\Modules\Shared\Console\MonitorHealth;
 use App\Modules\Shared\Console\RelayOutbox;
+use App\Modules\Shared\Http\MetricsController;
 use App\Modules\Shared\Http\Middleware\ETag;
 use App\Modules\Shared\Http\Middleware\ReadYourWrites;
 use App\Modules\Shared\Messaging\RabbitMq;
@@ -55,6 +56,10 @@ class SharedServiceProvider extends ModuleServiceProvider
         Route::prependMiddlewareToGroup('api', ReadYourWrites::class);
 
         $this->loadApiRoutes(__DIR__.'/../Routes/api.php');
+
+        if (! $this->app->routesAreCached()) {
+            Route::get('/metrics', MetricsController::class);
+        }
 
         RateLimiter::for('api', fn (Request $request) =>
             Limit::perMinute(config('rate_limits.api_per_minute'))->by($request->user()?->id ?: $request->ip()));

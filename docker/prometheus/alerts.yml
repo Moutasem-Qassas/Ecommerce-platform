@@ -1,0 +1,51 @@
+groups:
+  - name: ecommerce
+    rules:
+      - alert: ServiceDown
+        expr: up == 0
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.job }} is down"
+
+      - alert: DependencyDown
+        expr: ecommerce_dependency_up < 1
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.dependency }} is down or lagging"
+
+      - alert: WorkerMissing
+        expr: sum(rabbitmq_queue_consumers{queue="notifications.order-confirmation"}) < 3
+        labels:
+          severity: warning
+        annotations:
+          summary: "Only {{ $value }} of 3 workers are consuming"
+
+      - alert: EmailQueueBacklog
+        expr: sum(rabbitmq_queue_messages_ready{queue="notifications.order-confirmation"}) > 5
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $value }} emails are waiting in the queue"
+
+      - alert: HighErrorRate
+        expr: sum(rate(ecommerce_http_requests_total{status=~"5.."}[15s])) / sum(rate(ecommerce_http_requests_total[15s])) > 0.05
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $value | humanizePercentage }} of requests fail with 5xx"
+
+      - alert: OutboxBacklog
+        expr: max(ecommerce_outbox_pending_messages) > 5
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $value }} emails are waiting in the outbox"
+
+      - alert: DeadLetters
+        expr: sum(rabbitmq_queue_messages{queue="notifications.order-confirmation.dlq"}) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $value }} emails are parked in the DLQ"

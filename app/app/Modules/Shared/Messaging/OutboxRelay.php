@@ -3,7 +3,9 @@
 namespace App\Modules\Shared\Messaging;
 
 use DateTimeInterface;
+use Illuminate\Support\Facades\Context;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Throwable;
 
 class OutboxRelay
@@ -31,6 +33,7 @@ class OutboxRelay
                         $row->routing_key,
                         json_decode($row->payload, true, 512, JSON_THROW_ON_ERROR),
                         $row->message_id,
+                        $row->correlation_id,
                     );
                 } catch (Throwable $e) {
                     DB::table('outbox_messages')->where('id', $row->id)->update([
@@ -48,6 +51,10 @@ class OutboxRelay
                     'published_at' => now(),
                 ]);
                 $published++;
+
+                Context::add('correlation_id', $row->correlation_id);
+                Log::info('outbox message published', ['message_id' => $row->message_id]);
+                Context::forget('correlation_id');
             }
 
             return new RelayResult($published, 0, null);
