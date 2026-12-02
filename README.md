@@ -21,7 +21,7 @@ Spring Boot inventory service that talk over gRPC, each with its own database, a
 | Service     | What it is                          | Reachable from your laptop |
 |-------------|-------------------------------------|----------------------------|
 | `web`       | nginx 1.28, reverse proxy           | `http://localhost:8000`    |
-| `app`       | Laravel 13 on PHP 8.4-FPM           | no (behind nginx)          |
+| `app`       | Laravel 13 on PHP 8.4-FPM, 3 copies | no (behind nginx)          |
 | `inventory` | Spring Boot 4.1, Java 21            | no (internal only)         |
 | `mysql`     | MySQL 8.4 — main app data           | `localhost:13306`          |
 | `postgres`  | PostgreSQL 17 — inventory data      | `localhost:5433`           |
@@ -30,11 +30,13 @@ Spring Boot inventory service that talk over gRPC, each with its own database, a
 | `scheduler` | Laravel scheduler (saga cleanup)    | no                         |
 | `health-monitor` | Replica lag + Redis watchdog   | no                         |
 | `rabbitmq`  | RabbitMQ 4.1 — order events         | management UI `http://localhost:15672` |
-| `worker`    | Sends order confirmation emails     | no                         |
+| `worker`    | Sends order confirmation emails, 3 copies | no                   |
 | `queue`     | Laravel queue worker (broadcasts)   | no                         |
 | `outbox-relay` | Publishes the outbox to RabbitMQ | no                         |
 | `reverb`    | Laravel Reverb WebSocket server     | `ws://localhost:8000/app` (through nginx) |
 | `swagger`   | Swagger UI for the API docs         | `http://localhost:8081`    |
+| `prometheus` | Metrics and alert rules            | `http://localhost:9090`    |
+| `grafana`   | Monitoring dashboard                | `http://localhost:3000`    |
 
 ## Repository layout
 
@@ -259,6 +261,173 @@ Access control: `tracking.html` with another customer's token, or `admin.html` w
 - **At least once, without duplicates in practice.** The relay may publish a row twice (it crashed after publishing, before marking it) and RabbitMQ may redeliver; `processed_messages` makes the worker skip both. The one window left is a crash between the SMTP send and writing `processed_messages`.
 - **Outbox.** A confirmed order always has its message, even if RabbitMQ is down at that moment; it leaves when the broker is back. Published rows are deleted after a day.
 - Mailtrap's free plan limits emails per second; the retries absorb that (several orders placed together may need 2 or 3 attempts).
+
+## Scaling and load distribution (R5)
+
+The app and the email worker each run as three copies. nginx spreads the HTTP requests over the
+three app containers; RabbitMQ spreads the messages over the three workers.
+
+```
+                         ┌─► app-1 ─┐
+Browser ─► web (nginx) ──┼─► app-2 ─┼─► mysql / replica / redis / inventory (shared)
+          least_conn     └─► app-3 ─┘
+                                        RabbitMQ  notifications.order-confirmation
+                                          ├─► worker-1
+                                          ├─► worker-2      (prefetch 1: one message each at a time)
+                                          └─► worker-3
+```
+
+### What is in place
+
+| Piece | What it does | Where |
+|---|---|---|
+| Three app copies | `deploy.replicas: 3`. All seven PHP services (`app`, `worker`, `queue`, `outbox-relay`, `reverb`, `scheduler`, `health-monitor`) use one image, `ecommerce-platform-app`, built once by the `app` service. | `compose.yaml` |
+| Load balancer | `upstream php_app` with `least_conn`. `server app:9000 resolve` asks Docker's DNS every 5 s, so nginx finds every copy, starts even if one is down, and picks up a copy that comes back. | `docker/nginx/default.conf` |
+| Failover | `max_fails=1 fail_timeout=5s`: a copy that does not answer is skipped for 5 s. `fastcgi_next_upstream error timeout` retries the request on another copy (GET always; POST only if it never reached the copy, so an order is never placed twice). | `docker/nginx/default.conf` |
+| Which copy answered | Every response carries `X-Upstream: <ip>:9000` (two addresses when nginx moved the request). | `docker/nginx/default.conf` |
+| Three workers | `deploy.replicas: 3` on the same queue. With `prefetch 1` each worker holds one message at a time, so the work is shared evenly and a crash returns at most one message to the queue. | `compose.yaml` |
+
+**Why `least_conn`.** Our requests take very different times: a product page from the Redis cache
+takes ~15 ms, "my orders" or placing an order (gRPC to inventory + transaction + outbox) takes
+100–400 ms. `least_conn` sends each request to the copy with the fewest requests in progress, so
+slow requests do not pile up on one copy. No sticky sessions are needed: the app keeps no state in
+the container (JWT, shared cache and sessions). `ip_hash` would also send a whole load test (one IP)
+to a single copy.
+
+### Hidden problems: what breaks with more than one copy
+
+| Problem | Before | After |
+|---|---|---|
+| nginx had one address | `fastcgi_pass app:9000` resolved once: no strategy, no failover, a stopped copy meant errors | upstream with `least_conn`, `resolve`, failover (see above) |
+| Logs were files inside each container | `LOG_STACK=single` wrote `storage/logs/laravel.log` in every copy: three separate files, gone when a container is recreated | `LOG_STACK=stderr`: Docker collects every copy in `docker compose logs` |
+
+Already shared, so nothing broke: JWT keys (bind mount), product images (`app-uploads` volume),
+sessions (database), cache / rate limits / read-your-writes markers (Redis), queues (database and
+RabbitMQ), migrations (run once by `ci.ps1`, not by each container).
+
+Kept at one copy on purpose: `scheduler` (scheduled jobs would run three times), `health-monitor`
+(one heartbeat writer), `outbox-relay` (safe to scale thanks to `SKIP LOCKED`, one is enough),
+`reverb` (more copies need Reverb scaling over Redis).
+
+Known limit: if two copies of the same message reach two workers at the same moment, both may send
+the email. The fix is a MySQL named lock per message (`GET_LOCK`), released automatically if the
+worker dies.
+
+### Proofs
+
+`app\.env` needs `API_RATE_LIMIT=1000000` (k6 sends everything from one IP). The mixed test places
+real orders, so it refuses to run unless `MAIL_MAILER=log`. Run one warm-up first: the first run
+after a rebuild is slow (empty OPcache and cache, cold JVM).
+
+```powershell
+.\k6\run-r5.ps1                                              # 500 GET in 10 s, count per copy
+.\k6\run-r5.ps1 -Label failover -StopOne                     # same, app-2 stopped after 4 s
+.\k6\run-r5.ps1 -Mixed -Label load-1000 -VUs 100 -Rate 50 -Duration 20s
+.\k6\run-r5.ps1 -Mixed -Label load-1000-failover -VUs 100 -Rate 50 -Duration 20s -StopOne
+```
+
+The mixed test logs in 10 shoppers and creates a product with large stock, then sends
+60% product pages, 20% product details, 15% "my orders" and 5% new orders. Results are saved in
+`k6/results/r5-<label>.json`. Last run with an instance stopped: 1001 requests, 0 failed,
+1 request moved by nginx, app-2 20% / app-1 39% / app-3 40%.
+
+| Do | Command |
+|---|---|
+| Stop / start one app copy | `docker stop ecommerce-platform-app-2` / `docker start ecommerce-platform-app-2` |
+| Stop / start one worker | `docker stop ecommerce-platform-worker-3` / `docker start ecommerce-platform-worker-3` |
+| See which copy answers | DevTools → Network → response header `X-Upstream`, or `docker compose logs -f app` |
+| See the workers share the queue | `docker compose logs -f worker`, place a few orders |
+
+## Monitoring and observability (R6)
+
+```
+app (3 copies) ── counters in Redis ──► /metrics on web:9100 ─┐
+inventory ────────────────────────────► /actuator/prometheus ─┼─► Prometheus (every 2 s) ─► alert rules
+rabbitmq ─────────────────────────────► :15692/metrics       ─┘          │
+                                                                        └─► Grafana  http://localhost:3000
+logs (JSON, stderr) ── correlation_id ── app ─► inventory (gRPC metadata) ─► outbox ─► worker (AMQP property)
+```
+
+| Where | URL |
+|---|---|
+| Grafana dashboard | `http://localhost:3000/d/ecommerce` (viewer access without login; admin password `GRAFANA_ADMIN_PASSWORD`) |
+| Prometheus alerts | `http://localhost:9090/alerts` |
+| Prometheus targets | `http://localhost:9090/targets` |
+
+### Metrics
+
+| Metric | Type | Source |
+|---|---|---|
+| `ecommerce_http_requests_total{container,method,route,status}` | counter | `RecordMetrics` middleware |
+| `ecommerce_http_request_duration_seconds{container,route}` | histogram | `RecordMetrics` middleware |
+| `ecommerce_emails_sent_total{container}` | counter | worker |
+| `ecommerce_email_failures_total{container,outcome}` | counter | worker (`retry` or `dlq`) |
+| `ecommerce_email_send_duration_seconds{container}` | histogram | worker (SMTP time) |
+| `ecommerce_outbox_pending_messages` | gauge | read from `outbox_messages` at scrape time |
+| `ecommerce_dependency_up{dependency}` | gauge | MySQL query, Redis ping, replica state (1 up, 0.5 lagging, 0 down) |
+| `rabbitmq_queue_messages_ready`, `rabbitmq_queue_consumers`, … | | RabbitMQ Prometheus plugin |
+| `inventory_grpc_server_calls_seconds{method,status}` | timer | inventory gRPC interceptor (Micrometer) |
+
+PHP-FPM keeps nothing between requests, so the counters live in Redis (database 2) through the
+official client `promphp/prometheus_client_php`; any copy can answer `/metrics` with the numbers of
+all three, told apart by the `container` label. If Redis is down, metrics are skipped for 5 s and
+requests are not slowed. `/metrics` answers only on port 9100, which is not published: from
+`localhost:8000` it is 404.
+
+The dashboard is a file (`docker/grafana/dashboards/ecommerce.json`) loaded by Grafana provisioning:
+status of every service, requests/s, 5xx rate, p95, emails waiting, outbox, DLQ, a table per app
+copy, a table per worker and the firing alerts. Edits made in the UI are not saved to the file; use
+Export → JSON.
+
+### Alerts
+
+Prometheus scrapes and evaluates every 2 s and the rules fire without a waiting period, so an alert
+shows up on the dashboard within about 5 s. (In production a `for: 1m` avoids alerts on a single
+failed scrape; the thresholds below are sized for a demo.)
+
+| Alert | Fires when |
+|---|---|
+| `ServiceDown` | Prometheus cannot scrape the app, inventory or RabbitMQ |
+| `DependencyDown` | MySQL, Redis or the replica is down (or the replica lags) |
+| `WorkerMissing` | fewer than 3 workers consume the email queue |
+| `EmailQueueBacklog` | more than 5 emails wait in the queue |
+| `HighErrorRate` | more than 5% of requests answer 5xx over 15 s |
+| `OutboxBacklog` | more than 5 emails wait in the outbox |
+| `DeadLetters` | at least one email is parked in the DLQ |
+
+### Logs and correlation ID
+
+- Every log line is JSON on stderr (`LOG_STDERR_FORMATTER=Monolog\Formatter\JsonFormatter`; Spring
+  Boot `logging.structured.format.console=logstash`).
+- `CorrelationId` middleware takes `X-Correlation-ID` from the request (or creates a UUID), puts it in
+  every log line and returns it in the response. It travels to inventory as gRPC metadata
+  (`x-correlation-id`, put in the MDC by `CorrelationIdInterceptor`), is stored with the outbox row and
+  sent to the worker as the AMQP `correlation_id` property.
+- One line per HTTP request (method, path, status, duration), plus `order created`, `stock reserved`,
+  `order confirmed`, `grpc ReserveStock OK 12ms`, `outbox message published`, `confirmation email sent`.
+
+Trace one order: copy `X-Correlation-ID` from DevTools, then
+
+```powershell
+$id = "8ec4e4b9-57c3-475b-8167-53e0c7a730ce"
+docker compose logs -t --no-log-prefix app inventory outbox-relay worker | Select-String $id | Sort-Object
+```
+
+### Data protection
+
+`RedactSensitiveData` (a Monolog processor on every line) replaces the value of any key named like
+`password`, `token`, `secret`, `authorization`, `api_key`, `cookie` with `[REDACTED]` at any depth, and
+masks `Bearer …`, JWTs and `password=…` inside text. Request bodies, headers and query strings are
+never logged, and the worker no longer logs the customer's email. `tests/Unit/RedactSensitiveDataTest`
+covers it, and `ci.ps1` checks that the demo password never appears in any container's logs.
+
+### Proofs
+
+| Proof | How |
+|---|---|
+| Dashboard under load | open the dashboard, run `.\k6\run-r5.ps1 -Mixed -Label load-1000 -VUs 100 -Rate 50 -Duration 20s` |
+| An alert when a service stops | `docker compose stop redis` (or `inventory`, or `docker stop ecommerce-platform-worker-2`): within ~5 s the box turns red and the alert is listed; `start` it again |
+| One request end to end | place an order, copy `X-Correlation-ID`, run the trace command above |
 
 ## Connecting a database tool (DBeaver, IntelliJ, TablePlus)
 

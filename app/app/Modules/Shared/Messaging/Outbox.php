@@ -2,6 +2,7 @@
 
 namespace App\Modules\Shared\Messaging;
 
+use Illuminate\Support\Facades\Context;
 use Illuminate\Support\Facades\DB;
 
 class Outbox
@@ -12,6 +13,7 @@ class Outbox
             'message_id' => $messageId,
             'exchange' => $exchange,
             'routing_key' => $routingKey,
+            'correlation_id' => Context::get('correlation_id'),
             'payload' => json_encode($payload, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
             'created_at' => now(),
         ]);

@@ -4,7 +4,9 @@ namespace App\Modules\Notifications\Console;
 
 use App\Modules\Notifications\Mail\OrderConfirmationMail;
 use App\Modules\Shared\Messaging\RabbitMq;
+use App\Modules\Shared\Metrics\Metrics;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Context;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
@@ -24,12 +26,15 @@ class ConsumeOrderConfirmations extends Command
 
     private bool $running = true;
 
-    public function handle(RabbitMq $rabbit): int
+    private Metrics $metrics;
+
+    public function handle(RabbitMq $rabbit, Metrics $metrics): int
     {
+        $this->metrics = $metrics;
         $this->trap([SIGTERM, SIGINT], fn () => $this->running = false);
 
         $queue = (string) config('messaging.order_confirmation_queue');
-        $this->info('Consuming '.$queue.' (mailer: '.config('mail.default').')');
+        Log::info('worker started', ['queue' => $queue, 'mailer' => config('mail.default')]);
 
         $down = false;
         while ($this->running) {
@@ -37,7 +42,7 @@ class ConsumeOrderConfirmations extends Command
                 $channel = $this->subscribe($rabbit, $queue);
 
                 if ($down) {
-                    $this->line(now()->toDateTimeString().'  rabbitmq is back, consuming again');
+                    Log::info('rabbitmq is back, consuming again');
                     $down = false;
                 }
 
@@ -53,7 +58,7 @@ class ConsumeOrderConfirmations extends Command
                 }
 
                 if (! $down) {
-                    $this->warn(now()->toDateTimeString().'  rabbitmq unavailable, retrying every 3s: '.$e->getMessage());
+                    Log::warning('rabbitmq unavailable, retrying every 3s', ['error' => $e->getMessage()]);
                     $down = true;
                 }
 
@@ -62,7 +67,7 @@ class ConsumeOrderConfirmations extends Command
             }
         }
 
-        $this->info('Worker stopped cleanly');
+        Log::info('worker stopped cleanly');
 
         return self::SUCCESS;
     }
@@ -87,6 +92,17 @@ class ConsumeOrderConfirmations extends Command
 
     private function process(AMQPMessage $message, AMQPChannel $channel): void
     {
+        Context::add('correlation_id', $message->has('correlation_id') ? (string) $message->get('correlation_id') : null);
+
+        try {
+            $this->handleMessage($message, $channel);
+        } finally {
+            Context::forget('correlation_id');
+        }
+    }
+
+    private function handleMessage(AMQPMessage $message, AMQPChannel $channel): void
+    {
         $orderId = '?';
         $messageId = $message->has('message_id') ? (string) $message->get('message_id') : null;
 
@@ -96,7 +112,7 @@ class ConsumeOrderConfirmations extends Command
 
             if ($messageId !== null && $this->alreadySent($messageId)) {
                 $channel->basic_ack($message->getDeliveryTag());
-                $this->warn("Order #{$orderId}: email already sent, duplicate message skipped");
+                Log::warning("Order #{$orderId}: email already sent, duplicate message skipped", ['order_id' => $orderId, 'message_id' => $messageId]);
 
                 return;
             }
@@ -105,7 +121,9 @@ class ConsumeOrderConfirmations extends Command
                 throw new RuntimeException('Simulated email failure (ORDER_EMAIL_FAIL_SENDING).');
             }
 
+            $sending = microtime(true);
             Mail::to($order['email'], $order['name'])->send(new OrderConfirmationMail($order));
+            $this->metrics->observe('ecommerce_email_send_duration_seconds', microtime(true) - $sending);
         } catch (Throwable $e) {
             $this->handleFailure($message, $channel, $orderId, $e);
 
@@ -117,7 +135,8 @@ class ConsumeOrderConfirmations extends Command
         }
 
         $channel->basic_ack($message->getDeliveryTag());
-        $this->info("Order #{$orderId}: confirmation email sent to {$order['email']}");
+        $this->metrics->increment('ecommerce_emails_sent_total');
+        Log::info("Order #{$orderId}: confirmation email sent", ['order_id' => $orderId, 'message_id' => $messageId]);
     }
 
     private function alreadySent(string $messageId): bool
@@ -145,7 +164,8 @@ class ConsumeOrderConfirmations extends Command
         if ($attempt >= $max) {
             $this->parkInDlq($message, $channel, $orderId, $attempt);
             $channel->basic_ack($message->getDeliveryTag());
-            $this->error("Order #{$orderId}: failed {$attempt} times — parked in DLQ ({$e->getMessage()})");
+            $this->metrics->increment('ecommerce_email_failures_total', ['outcome' => 'dlq']);
+            Log::error("Order #{$orderId}: failed {$attempt} times, parked in DLQ", ['order_id' => $orderId, 'attempt' => $attempt, 'error' => $e->getMessage()]);
 
             return;
         }
@@ -153,7 +173,8 @@ class ConsumeOrderConfirmations extends Command
         $ttlMs = (int) config('messaging.retry_ttl_ms');
         $this->scheduleRetry($message, $channel, $attempt, $ttlMs);
         $channel->basic_ack($message->getDeliveryTag());
-        $this->error("Order #{$orderId}: attempt {$attempt}/{$max} failed — retry in ".($ttlMs / 1000)."s ({$e->getMessage()})");
+        $this->metrics->increment('ecommerce_email_failures_total', ['outcome' => 'retry']);
+        Log::warning("Order #{$orderId}: attempt {$attempt}/{$max} failed, retry in ".($ttlMs / 1000).'s', ['order_id' => $orderId, 'attempt' => $attempt, 'error' => $e->getMessage()]);
     }
 
     private function previousFailures(AMQPMessage $message): int
@@ -197,6 +218,7 @@ class ConsumeOrderConfirmations extends Command
             'content_type' => 'application/json',
             'delivery_mode' => AMQPMessage::DELIVERY_MODE_PERSISTENT,
             'message_id' => $messageId,
+            'correlation_id' => $message->has('correlation_id') ? $message->get('correlation_id') : null,
             'timestamp' => time(),
             ...$extra,
         ], fn ($value) => $value !== null);

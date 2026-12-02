@@ -1,0 +1,467 @@
+{
+  "root_group": {
+    "name": "",
+    "path": "",
+    "id": "d41d8cd98f00b204e9800998ecf8427e",
+    "groups": [],
+    "checks": [
+        {
+          "fails": 0,
+          "name": "status 2xx",
+          "path": "::status 2xx",
+          "id": "5bf9cd1e387741ed8e40bbdbca9b6c92",
+          "passes": 501
+        }
+      ]
+  },
+  "options": {
+    "summaryTrendStats": [
+      "avg",
+      "med",
+      "p(95)",
+      "max"
+    ],
+    "summaryTimeUnit": "",
+    "noColor": false
+  },
+  "state": {
+    "isStdOutTTY": false,
+    "isStdErrTTY": false,
+    "testRunDurationMs": 26683.096876
+  },
+  "metrics": {
+    "http_reqs{name:place_order}": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 26,
+        "rate": 0.9743996403725382
+      },
+      "thresholds": {
+        "count>=0": {
+          "ok": true
+        }
+      }
+    },
+    "http_req_sending": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "p(95)": 0.10463099999999981,
+        "max": 2.206835,
+        "avg": 0.05944115428571427,
+        "med": 0.042126
+      }
+    },
+    "data_received": {
+      "type": "counter",
+      "contains": "data",
+      "values": {
+        "count": 1158239,
+        "rate": 43407.21788713263
+      }
+    },
+    "served_by{instance:ecommerce-platform-app-3}": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 213,
+        "rate": 7.9825816692057945
+      },
+      "thresholds": {
+        "count>=0": {
+          "ok": true
+        }
+      }
+    },
+    "served_by": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 501,
+        "rate": 18.775931531793912
+      }
+    },
+    "served_by{instance:ecommerce-platform-app-1}": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 201,
+        "rate": 7.532858758264623
+      },
+      "thresholds": {
+        "count>=0": {
+          "ok": true
+        }
+      }
+    },
+    "retried_on_another_instance": {
+      "thresholds": {
+        "count>=0": {
+          "ok": true
+        }
+      },
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 1,
+        "rate": 0.037476909245097625
+      }
+    },
+    "http_req_failed{scenario:shoppers}": {
+      "values": {
+        "passes": 0,
+        "fails": 501,
+        "rate": 0
+      },
+      "thresholds": {
+        "rate<0.01": {
+          "ok": true
+        }
+      },
+      "type": "rate",
+      "contains": "default"
+    },
+    "http_req_failed{name:my_orders}": {
+      "type": "rate",
+      "contains": "default",
+      "values": {
+        "fails": 80,
+        "rate": 0,
+        "passes": 0
+      },
+      "thresholds": {
+        "rate>=0": {
+          "ok": true
+        }
+      }
+    },
+    "http_req_duration{name:place_order}": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "avg": 184.93745988461538,
+        "med": 128.28414700000002,
+        "p(95)": 557.9306295,
+        "max": 769.073263
+      },
+      "thresholds": {
+        "max>=0": {
+          "ok": true
+        }
+      }
+    },
+    "http_req_duration{name:my_orders}": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "avg": 244.94895883750002,
+        "med": 195.247771,
+        "p(95)": 764.9275204999999,
+        "max": 990.989107
+      },
+      "thresholds": {
+        "max>=0": {
+          "ok": true
+        }
+      }
+    },
+    "http_req_failed{name:place_order}": {
+      "contains": "default",
+      "values": {
+        "rate": 0,
+        "passes": 0,
+        "fails": 26
+      },
+      "thresholds": {
+        "rate>=0": {
+          "ok": true
+        }
+      },
+      "type": "rate"
+    },
+    "iterations": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 501,
+        "rate": 18.775931531793912
+      }
+    },
+    "data_sent": {
+      "values": {
+        "count": 139909,
+        "rate": 5243.356895572364
+      },
+      "type": "counter",
+      "contains": "data"
+    },
+    "http_req_duration{name:product_details}": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "p(95)": 160.54993749999906,
+        "max": 537.247695,
+        "avg": 47.089115019607846,
+        "med": 24.418269
+      },
+      "thresholds": {
+        "max>=0": {
+          "ok": true
+        }
+      }
+    },
+    "served_by{instance:ecommerce-platform-app-2}": {
+      "contains": "default",
+      "values": {
+        "count": 87,
+        "rate": 3.2604911043234934
+      },
+      "thresholds": {
+        "count>=0": {
+          "ok": true
+        }
+      },
+      "type": "counter"
+    },
+    "vus": {
+      "type": "gauge",
+      "contains": "default",
+      "values": {
+        "value": 14,
+        "min": 0,
+        "max": 14
+      }
+    },
+    "http_req_duration": {
+      "contains": "time",
+      "values": {
+        "med": 30.289841,
+        "p(95)": 333.3371103999999,
+        "max": 990.989107,
+        "avg": 93.7331700761904
+      },
+      "type": "trend"
+    },
+    "http_reqs{name:my_orders}": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 80,
+        "rate": 2.9981527396078103
+      },
+      "thresholds": {
+        "count>=0": {
+          "ok": true
+        }
+      }
+    },
+    "checks": {
+      "type": "rate",
+      "contains": "default",
+      "values": {
+        "rate": 1,
+        "passes": 501,
+        "fails": 0
+      }
+    },
+    "http_req_failed{name:product_details}": {
+      "type": "rate",
+      "contains": "default",
+      "values": {
+        "rate": 0,
+        "passes": 0,
+        "fails": 102
+      },
+      "thresholds": {
+        "rate>=0": {
+          "ok": true
+        }
+      }
+    },
+    "http_req_receiving": {
+      "values": {
+        "max": 25.191865,
+        "avg": 0.27049568952380953,
+        "med": 0.151095,
+        "p(95)": 0.4400719999999987
+      },
+      "type": "trend",
+      "contains": "time"
+    },
+    "http_reqs{name:products_page}": {
+      "values": {
+        "count": 293,
+        "rate": 10.980734408813605
+      },
+      "thresholds": {
+        "count>=0": {
+          "ok": true
+        }
+      },
+      "type": "counter",
+      "contains": "default"
+    },
+    "http_req_blocked": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "med": 0.010179,
+        "p(95)": 0.21700319999999995,
+        "max": 17.686632,
+        "avg": 0.07092053523809529
+      }
+    },
+    "vus_max": {
+      "type": "gauge",
+      "contains": "default",
+      "values": {
+        "value": 30,
+        "min": 30,
+        "max": 30
+      }
+    },
+    "http_req_tls_handshaking": {
+      "contains": "time",
+      "values": {
+        "avg": 0,
+        "med": 0,
+        "p(95)": 0,
+        "max": 0
+      },
+      "type": "trend"
+    },
+    "http_req_duration{name:products_page}": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "p(95)": 191.78655919999986,
+        "max": 331.378652,
+        "avg": 46.222865354948794,
+        "med": 27.07814
+      },
+      "thresholds": {
+        "max>=0": {
+          "ok": true
+        }
+      }
+    },
+    "http_reqs": {
+      "values": {
+        "count": 525,
+        "rate": 19.675377353676254
+      },
+      "type": "counter",
+      "contains": "default"
+    },
+    "http_reqs{name:product_details}": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 102,
+        "rate": 3.822644742999958
+      },
+      "thresholds": {
+        "count>=0": {
+          "ok": true
+        }
+      }
+    },
+    "iteration_duration": {
+      "values": {
+        "avg": 86.01933246706584,
+        "med": 30.26051,
+        "p(95)": 298.666885,
+        "max": 993.23964
+      },
+      "type": "trend",
+      "contains": "time"
+    },
+    "http_req_duration{expected_response:true}": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "avg": 93.7331700761904,
+        "med": 30.289841,
+        "p(95)": 333.3371103999999,
+        "max": 990.989107
+      }
+    },
+    "http_req_waiting": {
+      "contains": "time",
+      "values": {
+        "avg": 93.403233232381,
+        "med": 29.875677,
+        "p(95)": 333.11612579999985,
+        "max": 990.504679
+      },
+      "type": "trend"
+    },
+    "http_req_failed{name:products_page}": {
+      "type": "rate",
+      "contains": "default",
+      "values": {
+        "rate": 0,
+        "passes": 0,
+        "fails": 293
+      },
+      "thresholds": {
+        "rate>=0": {
+          "ok": true
+        }
+      }
+    },
+    "http_req_connecting": {
+      "values": {
+        "avg": 0.01915859047619048,
+        "med": 0,
+        "p(95)": 0.1587989999999999,
+        "max": 1.161754
+      },
+      "type": "trend",
+      "contains": "time"
+    },
+    "http_req_failed": {
+      "type": "rate",
+      "contains": "default",
+      "values": {
+        "rate": 0,
+        "passes": 0,
+        "fails": 525
+      }
+    }
+  },
+  "setup_data": {
+    "ids": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      10031
+    ],
+    "productId": 10031,
+    "tokens": [
+      "eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.eyJpc3MiOiJlY29tbWVyY2UtYXBwIiwic3ViIjoiNTAzMiIsInJvbGUiOiJjdXN0b21lciIsImlhdCI6MTc5NjI1MTk4MSwibmJmIjoxNzk2MjUxOTgxLCJleHAiOjE3OTYyNTU1ODEsImp0aSI6ImM2NzgyMDQ3LTlhOGYtNDQxMS05NTM2LWJhMWQwZTYwYjE1NCJ9.yhu317Z87FjYyZU3LyUpILjtdHTkIXeFgyiHD69AhSsQobfDaONbrQETOkUFYtUHtosqeDOVKftZPBsgc4ZVTP0l9HXubXSY4FKR9OKAuH6DcldNu-yco2WkwKND3PhMgQhW4WuG3FVNxh47ycAMhWaGQec6dv3l1l9vxmyj1m_Az7-1qoO49M11tJ-fJMWzrhH9TDi7cMtCTo1P9Ff72dYHt1_AgRGxlmyzijCjs7NqkOg9RkeLDhqSMX9Mi0tdLfWqUfgCHdh_T1Z-mQ4KIx5TFamAfTDy109E2z-MggK9o0o5vzg9s08rMh6K_SiQjivXWCI-2uzoE_JwcvbZxQ",
+      "eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.eyJpc3MiOiJlY29tbWVyY2UtYXBwIiwic3ViIjoiNTAzMyIsInJvbGUiOiJjdXN0b21lciIsImlhdCI6MTc5NjI1MTk4MiwibmJmIjoxNzk2MjUxOTgyLCJleHAiOjE3OTYyNTU1ODIsImp0aSI6IjUyNWU4MzI4LWVlNDgtNDMzZi1hZjUzLTM0NGExZGRiYjQyNSJ9.RLLwQfjvs3WsLAi1SQVygwZ7s3BW0K5T2ZxjlyDhjiDGSDkpOGUU3HI0s2kxm7xPl6KsVzdpqhOK0nMC5OJ3uIyvGz-VWR2B8Z-Xl1RRE0VC4wRamMltGXN6GySzcuUNYcIaWfATF6OEpEr-kypr-CU1T0xQ_EleBmy_2VV4Gh7u5xjYgMEPYiLWxtNtAa_I455yvjpyGSR4KtfKAsAIwsN9EhPz04BtqL90Ig7NZvOmf6IXON6nEC4FfiAUazn-G6rX55O036KvxS7eq7lqIAy9oLGAk8QGebsPFm-aorOmq2YLBGJrUBhoyc5dfLvoIImguZpQbQwkxatViYZvvQ",
+      "eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.eyJpc3MiOiJlY29tbWVyY2UtYXBwIiwic3ViIjoiNTAzNCIsInJvbGUiOiJjdXN0b21lciIsImlhdCI6MTc5NjI1MTk4MiwibmJmIjoxNzk2MjUxOTgyLCJleHAiOjE3OTYyNTU1ODIsImp0aSI6ImMyMmVlOTAxLTc4YjgtNDEwZi1hNzUyLTIxNTFiYTc0MmVjNCJ9.pEWTYpsguv-kU9tYnw8PqXO-zpJaGHQn8VxK1f6TEEjZI0lTOMz0XHqV5tZCW4RSVUQRidv-laEtavbrgg0OknpRk4IFBWyylkgfb1eR-8sxaUJbXjlrxV9shqdKyDuzxxwRXX9sKN2jXMt92sKPfbro44gvDsY3UyY955qgR2Q745s5DyAG8UGctUplx3snfBr4egLlmzmxo9GbGrA9K38x21cKNxQ3mUZGlVG4dC0ETarIpBh6GBvlAhmlrxYmvdQElYtn3rgAjZoz0X291pxoZWWjYQg2iH0vRWbKjz1b16-frBwDXOd6SUaZB5h90EsTACLcAU5Bwp1-i9B6uw",
+      "eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.eyJpc3MiOiJlY29tbWVyY2UtYXBwIiwic3ViIjoiNTAzNSIsInJvbGUiOiJjdXN0b21lciIsImlhdCI6MTc5NjI1MTk4MywibmJmIjoxNzk2MjUxOTgzLCJleHAiOjE3OTYyNTU1ODMsImp0aSI6IjBkMmI1ZTAyLTA3MzUtNGJlNi1hZjc4LWNkNGYwN2RmMTQwMSJ9.fRHcM_QVAP6tipTCZT4spHY7sqawiujZ47g2wELjn-3-DIhw2FdBEUMYVtJtkc75OH6cinQGoH-acX5AM9ILMqiAPBm9Y_lNNb7dxET9J_R2tjy81NEW7f7HcZrv4s6lOcIhuHjZFPLiewsx0Zk-2VrUdNhiEO1c0p8XlErejsKLPIxQFLRuPuJpDE1LNYFfqycZpvnIyccohLGY7uR9PSEQY_ura0Ws8L4xCb9g_AXMV1y0aD1Qdhq6-3sutU7Xp7NHBs2taiZDyE-f6Rq-kdh_kzQvpQO9FSHT_V3EXivLvpUuvjFPvwg0FOuAd1yPr3HjEVaX8oaxViS0ME1O-g",
+      "eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.eyJpc3MiOiJlY29tbWVyY2UtYXBwIiwic3ViIjoiNTAzNiIsInJvbGUiOiJjdXN0b21lciIsImlhdCI6MTc5NjI1MTk4MywibmJmIjoxNzk2MjUxOTgzLCJleHAiOjE3OTYyNTU1ODMsImp0aSI6ImNmNWFhZmQ4LTQ3OTMtNDMyYy1iODQzLTk5ZDQ3NjU1NjE0NSJ9.dh--G1vAwvJbHsVpkNV0l_nr2PK-mtL3oA6pyGJkq2J6YUfGUWhj0NNeSJhypjQmuZjM5m9vaE810A-GG1ZyZN6OLA9xxAKAQWaJzdWQDLeBPYZwUysjbDHgtdHc0iLyc5MtoR_O-bqbAKrFuCVRqwcyQyODlEXAtl_R-zo_mag6Vz3tx0NusRW1-k_47Gdbb-eFTPx6hW31QRoB7Aqsnot7MDceRFSB273_KNWy5fEbuj9h0uF10nmcjwSEYpruFiPYRapjoZr7m708iRZNbzSf5WRxLunkhAFxaEu2sJW4_6HBS0T9VIQYH_0sdxZsc9pVDUfHgsaErDW1FT0wKA",
+      "eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.eyJpc3MiOiJlY29tbWVyY2UtYXBwIiwic3ViIjoiNTAzNyIsInJvbGUiOiJjdXN0b21lciIsImlhdCI6MTc5NjI1MTk4MywibmJmIjoxNzk2MjUxOTgzLCJleHAiOjE3OTYyNTU1ODMsImp0aSI6Ijg5Y2JjMTViLTAwNzgtNDhkMC05YmU1LTM1ZDE2ZDg4Y2UzMiJ9.FmRT5omt-C9h9SAnixy_WF8m2FO4va1K5dQ0eTv6s3x5BDoex2AEeaqMevUQ_qALmMKrh851chtF9CZL5R1-J4Gw_afPfwv-2AF8Vm4GEgGvVpgQ0hnSPKaKgfhjGh5jXw8cQJyIKCijWS6sEXEO2wjISmR4iEcTy1rVKlVv44OpfxAqY9w76MrSt32sjF3NFoGGN9pySj9uKq98SgKbJywG0A71YygmAu_HDoC21EyUldenF3BctRD6ClJ6jkCequiBJFl2uXM5BgODY3QOkWeqsDZESQonzfM6uVfFZx44nirZ0R-Y-48O2aiFqE9l27c0SUE2IHhdn0VphLilOg",
+      "eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.eyJpc3MiOiJlY29tbWVyY2UtYXBwIiwic3ViIjoiNTAzOCIsInJvbGUiOiJjdXN0b21lciIsImlhdCI6MTc5NjI1MTk4NCwibmJmIjoxNzk2MjUxOTg0LCJleHAiOjE3OTYyNTU1ODQsImp0aSI6IjhkZGEzMzRlLTAwMGItNGQxMi1hOWZiLWZjMjVmZjNjYWZmNyJ9.UJo825XAMNhclQ289UD-AAUcyboUH1-Tnu1kTcMROWo0Hg-K3RkpzQwTOWNNsz5iHX9kduLpeP6jpIqP_etIxpLLdaDWDE82aGR58Q02VClq2F3Jp9GlVkBNsEDe7zKXZ66yPBeAHx2FvHBnrGRJMkBC0mDgtvkHAcbpav2FwXJH6xOzl-lX5o0A_HbNIb6X3EtK6kSSqWSVJY9EgbAKuLmKMsIc_PhbjwS-P7evbDeq5VjnWXMajulSZMTNT4d9K_rh3vsolkc8xyQppquu6zXVDYpoZQ4ylZtjpgooq1o_ZKRzXRvAB4BMrYqFwkoAkJVZTH8EzQloRCZ9zWLnsA",
+      "eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.eyJpc3MiOiJlY29tbWVyY2UtYXBwIiwic3ViIjoiNTAzOSIsInJvbGUiOiJjdXN0b21lciIsImlhdCI6MTc5NjI1MTk4NCwibmJmIjoxNzk2MjUxOTg0LCJleHAiOjE3OTYyNTU1ODQsImp0aSI6IjVkODE1OGM4LTNkOTUtNDYwOC04ZjUxLTAyODA0NTE0ZDdhYyJ9.udNI_iAa_GF7CpMu4KmQ4_IKNgfBBztALBAzm1z-tpIhAZhZURhiBiiY9zf2ogjPw-jfqItsNzWJ2WUUSisWTmwW-RRXWQwrJd5eFBmcZ-ETM6Wsxhrhp1KlLNrwxmu2vq8xZtEDE3paLDRF7WIfY_5CL4IOo3TYcdq9_bY2uGwIq2IZNajVRWQZSFvCFAUwMbryxaQaEG9ygkB4QaBkhA599neBgpNj3YNW5v-iJ-OWYTr-vWypCGgByKgAso5EdvezNSpkcM96UG1ycc-Ll3tXMlsHaJzaqlzZQvD48rPFYg4v9LIiR4uI38iRzMXvFL3L9Zu8itdk7PYQaelpyw",
+      "eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.eyJpc3MiOiJlY29tbWVyY2UtYXBwIiwic3ViIjoiNTA0MCIsInJvbGUiOiJjdXN0b21lciIsImlhdCI6MTc5NjI1MTk4NSwibmJmIjoxNzk2MjUxOTg1LCJleHAiOjE3OTYyNTU1ODUsImp0aSI6IjEyYjYwMmI1LTViYjktNDAzMS04NjdlLTg0NGExMjQwZWMwYyJ9.00C9gPQUajbXaM9um7z4MMwDDvm6JjXJ4Jfpx5fdbUAdMDMhTnLT6Zf7mQhnn0UhGuY2bH4fTNEywlDdS5HP_g5f8GbokgktorrSpJZhJYHud_1cFJJQ7nFvxEqWLQmFwCzRKg-swV373MhQHwHQsAl-ZfbVEYKOrsTK7uC0GbQfQCEf3FOArNhqPK168TxXex0X2TXDKudsyPrG9OmUuOFPGc8I_gDg6DxalkAk0wey2PUBRQ2Am6GG85TfoEavVRWdnFB5TUisG-ZodmF7MzFckca4FWXBaXqlhO_TCRjQQcZoKPP4z3vwhFDXS-9UaFvNJBa3E7pd7LcRd9zBFg",
+      "eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.eyJpc3MiOiJlY29tbWVyY2UtYXBwIiwic3ViIjoiNTA0MSIsInJvbGUiOiJjdXN0b21lciIsImlhdCI6MTc5NjI1MTk4NSwibmJmIjoxNzk2MjUxOTg1LCJleHAiOjE3OTYyNTU1ODUsImp0aSI6ImQ4ZmU5NTEyLTYwY2MtNGFkZi1iNjgyLTQwNzExODI3OWM2OSJ9.h2tP2oYrwsydtMrN5XdpUIKUEOTCf2eAQeSJIn-vK2QiI7w2dekHYuulrexdMbpQuabkeoBmsTsXpKR5U5_KqsfhZ2YOKR5skzGxy3BBErrPXb12jxwhkZxAiCFfkYW8RG9RWbyefE2Jj4S7T9B9bILFudh7u75PU5yb-qyDdlFvtKwRkCQUkbPf-_REnkcfj83N80rRg4u83L5nWSlqjo8ikjYWuPe6ErRGtqvfhvR9dJNHEZ0TmJZqsquVW-SLNFnA7jyd0FXwoaBW9rtajrYe0RTa1AwLYb8zeAYyOJMM814uIw_hD5zV5pLwm0O94xx26zOU9XE5VhmoGUui1A"
+    ]
+  }
+}

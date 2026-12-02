@@ -7,6 +7,7 @@ use App\Modules\Inventory\Exceptions\InventoryUnavailableException;
 use App\Modules\Inventory\Exceptions\ReservationConflictException;
 use Grpc\ChannelCredentials;
 use Grpc\UnaryCall;
+use Illuminate\Support\Facades\Context;
 use Proto\Inventory\V1\GetStockRequest;
 use Proto\Inventory\V1\InventoryServiceClient;
 use Proto\Inventory\V1\ReleaseStockRequest;
@@ -34,7 +35,7 @@ class InventoryClient
     public function getStock(array $productIds): array
     {
         $request = (new GetStockRequest())->setProductIds($productIds);
-        $response = $this->call($this->client->GetStock($request, [], $this->options()));
+        $response = $this->call($this->client->GetStock($request, $this->metadata(), $this->options()));
 
         $stock = [];
         foreach ($response->getItems() as $item) {
@@ -46,7 +47,7 @@ class InventoryClient
     public function setStock(int $productId, int $quantity): void
     {
         $request = (new SetStockRequest())->setProductId($productId)->setQuantity($quantity);
-        $this->call($this->client->SetStock($request, [], $this->options()));
+        $this->call($this->client->SetStock($request, $this->metadata(), $this->options()));
     }
 
     /** @param  array<int, int>  $items  product id => quantity */
@@ -58,14 +59,14 @@ class InventoryClient
         }
 
         $request = (new ReserveStockRequest())->setOrderId($orderId)->setItems($reservationItems);
-        $this->call($this->client->ReserveStock($request, [], $this->options()));
+        $this->call($this->client->ReserveStock($request, $this->metadata(), $this->options()));
     }
 
     /** @return bool  true = released (now or before), false = order was never reserved */
     public function release(int $orderId): bool
     {
         $request = (new ReleaseStockRequest())->setOrderId($orderId);
-        $response = $this->call($this->client->ReleaseStock($request, [], $this->options()));
+        $response = $this->call($this->client->ReleaseStock($request, $this->metadata(), $this->options()));
 
         return $response->getStatus() === ReservationStatus::RESERVATION_STATUS_RELEASED;
     }
@@ -75,6 +76,13 @@ class InventoryClient
     private function options(): array
     {
         return ['timeout' => $this->timeoutMicros];
+    }
+
+    private function metadata(): array
+    {
+        $id = Context::get('correlation_id');
+
+        return $id ? ['x-correlation-id' => [(string) $id]] : [];
     }
 
     /** Waits for the answer and turns every gRPC error into the right exception. */

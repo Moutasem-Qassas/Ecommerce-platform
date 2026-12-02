@@ -24,8 +24,10 @@ class ReplayDeadLetters extends Command
                 'delivery_mode' => AMQPMessage::DELIVERY_MODE_PERSISTENT,
                 'timestamp' => time(),
             ];
-            if ($message->has('message_id')) {
-                $props['message_id'] = $message->get('message_id');
+            foreach (['message_id', 'correlation_id'] as $property) {
+                if ($message->has($property)) {
+                    $props[$property] = $message->get($property);
+                }
             }
 
             $channel->basic_publish(new AMQPMessage($message->getBody(), $props),

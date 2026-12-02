@@ -190,6 +190,18 @@ return [
             'backoff_cap' => env('REDIS_BACKOFF_CAP', 1000),
         ],
 
+        'metrics' => [
+            'url' => env('REDIS_URL'),
+            'host' => env('REDIS_HOST', '127.0.0.1'),
+            'username' => env('REDIS_USERNAME'),
+            'password' => env('REDIS_PASSWORD'),
+            'port' => env('REDIS_PORT', '6379'),
+            'database' => env('REDIS_METRICS_DB', '2'),
+            'max_retries' => 0,
+            'timeout' => 0.2,
+            'read_timeout' => 0.2,
+        ],
+
     ],
 
 ];

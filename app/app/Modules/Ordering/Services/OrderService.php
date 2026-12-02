@@ -80,6 +80,7 @@ class OrderService
 
             return $order;
         });
+        Log::info('order created', ['order_id' => $order->id, 'user_id' => $user->id, 'total' => (string) $order->total]);
 
         // R4: broadcast "new order" to the admin dashboard and the customer right away.
         // This does NOT send the confirmation email: that waits until the stock is reserved (below).
@@ -90,8 +91,10 @@ class OrderService
         } catch (InsufficientStockException $e) {
             $order->update(['status' => OrderStatus::Rejected]);
             $this->announce($order);
+            Log::info('order rejected: not enough stock', ['order_id' => $order->id]);
             throw $e;
         }
+        Log::info('stock reserved', ['order_id' => $order->id]);
 
         try {
             if (config('orders.fail_after_reserve')) {
@@ -108,6 +111,7 @@ class OrderService
             Log::warning('Order failed after reserve; stock released', ['order_id' => $order->id, 'error' => $e->getMessage()]);
             throw $e;
         }
+        Log::info('order confirmed, confirmation email recorded in the outbox', ['order_id' => $order->id]);
 
         $this->announce($order);
 

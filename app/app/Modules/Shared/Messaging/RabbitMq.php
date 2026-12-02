@@ -44,14 +44,15 @@ class RabbitMq
     }
 
     /** Publish a persistent JSON message and wait for the broker's ack (ms, not the email). */
-    public function publish(string $exchange, string $routingKey, array $payload, ?string $messageId = null): void
+    public function publish(string $exchange, string $routingKey, array $payload, ?string $messageId = null, ?string $correlationId = null): void
     {
-        $message = new AMQPMessage(json_encode($payload, JSON_THROW_ON_ERROR), [
+        $message = new AMQPMessage(json_encode($payload, JSON_THROW_ON_ERROR), array_filter([
             'content_type' => 'application/json',
             'delivery_mode' => AMQPMessage::DELIVERY_MODE_PERSISTENT,
             'message_id' => $messageId ?? (string) Str::uuid(),
+            'correlation_id' => $correlationId,
             'timestamp' => time(),
-        ]);
+        ], fn ($value) => $value !== null));
 
         $channel = $this->channel();
         $channel->basic_publish($message, $exchange, $routingKey);
